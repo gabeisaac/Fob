@@ -8,6 +8,13 @@ A password is used once to install a login key and is not saved. Later commands 
 
 The Mac app needs macOS 13 or later. The latest build is a zip on the [GitHub releases page](https://github.com/gabeisaac/Fob/releases/latest). Unzip it and move `Fob.app` to `/Applications`. The app is ad-hoc signed. It is not sandboxed, because it has to launch `/usr/bin/ssh` and read the key it creates.
 
+The iPhone app is installed from [Shrimpweb Repo](https://shrimpweb.com/altstore/), an AltStore and SideStore source:
+
+- [Add to AltStore](altstore://source?url=https%3A%2F%2Fshrimpweb.com%2Faltstore%2Fapps.json)
+- [Add to SideStore](sidestore://source?url=https%3A%2F%2Fshrimpweb.com%2Faltstore%2Fapps.json)
+
+The latest Mac build is on the GitHub releases page. The iPhone app on Shrimpweb Repo is Fob 1.0.1.
+
 Check for Updates looks at the latest GitHub release. Fob also looks once each day, on launch or while it stays open. When a newer build is available, Update appears in the toolbar. Nothing installs until you press it. Fob then downloads the release, installs it, and restarts.
 
 ## Before the first command
@@ -66,6 +73,16 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
 
 The same sources are also a Swift package. With a Swift 6 toolchain, `swift test` builds `FobCore` without opening the project. The package build is the library and the tests. Use the Xcode build above when you want the app bundle, the icon, and the menu bar item.
+
+## iPhone
+
+The phone app is the same buttons, installed from [Shrimpweb Repo](https://shrimpweb.com/altstore/) with AltStore or SideStore. It does not use the Mac’s `ssh` program. The phone speaks SSH itself, stores its own key, and keeps its own machine list. A password is still used once and then forgotten.
+
+The iPhone has to be on the same network as the computer, or on a network that can reach it, before Pair will work. Keep the app open while a command is running. iOS can suspend it if you leave.
+
+To build it yourself, open the project, choose the FobPhone scheme, and plug in the iPhone. Under Signing & Capabilities, set the team to your Apple ID and switch the phone target to Automatically manage signing. Run. A free Apple ID install lasts about a week, then you run it from Xcode again. Nothing here is an App Store build.
+
+The phone’s list is separate from the Mac’s. Add the machine again on the phone. Host, user, and Pair are on Add Machine. Appearance is at the top of Settings. Deleting a machine asks first, and can also remove the login key Fob installed. A key you created on the phone stays on the phone.
 
 ## Layout
 

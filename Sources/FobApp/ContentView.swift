@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var pendingRemoveMachine: Machine?
     @State private var pendingRemoveButton: CommandButton?
     @State private var draggingMachineID: UUID?
+    @State private var gridMachineIDs: Set<UUID> = []
 
     var body: some View {
         NavigationSplitView {
@@ -214,6 +215,18 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button {
+                    if gridMachineIDs.contains(machine.id) {
+                        gridMachineIDs.remove(machine.id)
+                    } else {
+                        gridMachineIDs.insert(machine.id)
+                    }
+                } label: {
+                    Image(systemName: gridMachineIDs.contains(machine.id) ? "list.bullet" : "square.grid.2x2")
+                }
+                .buttonStyle(.borderless)
+                .help(gridMachineIDs.contains(machine.id) ? "Show as a list" : "Show as a grid")
+                .disabled(rows.isEmpty)
                 Button("Add Button") { addingButton = true }
                 Button("Settings") { showSettings = true }
             }
@@ -222,6 +235,14 @@ struct ContentView: View {
                 Text("No buttons yet. Add one, such as Reboot or Uptime.")
                     .foregroundStyle(.secondary)
                 Spacer()
+            } else if gridMachineIDs.contains(machine.id) {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, button in
+                            buttonBubble(button, index: index, count: rows.count, machineBusy: model.busyMachineIDs.contains(machine.id))
+                        }
+                    }
+                }
             } else {
                 ScrollView {
                     VStack(spacing: 10) {

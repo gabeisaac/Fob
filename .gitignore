@@ -2,6 +2,7 @@
 .build/
 .swiftpm/
 build/
+build-device/
 build-release/
 DerivedData/
 xcuserdata/

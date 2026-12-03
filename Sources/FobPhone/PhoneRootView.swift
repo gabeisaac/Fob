@@ -1,0 +1,945 @@
+import FobCore
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct PhoneRootView: View {
+    @EnvironmentObject private var model: PhoneModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showAdd = false
+
+    var body: some View {
+        TabView {
+            NavigationStack {
+                devices
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(PhoneBrand.gradient, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            HStack(spacing: 7) {
+                                PhoneMark()
+                                    .frame(width: 22, height: 20)
+                                    .foregroundStyle(.white)
+                                Text("Fob")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .italic()
+                                    .foregroundStyle(.white)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("Fob")
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { showAdd = true } label: { Image(systemName: "plus") }
+                                .accessibilityLabel("Add Device")
+                        }
+                    }
+            }
+            .tabItem { Label("Devices", systemImage: "square.grid.2x2") }
+
+            NavigationStack {
+                PhoneSettings()
+                    .navigationTitle("Settings")
+            }
+            .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+        .sheet(isPresented: $showAdd) {
+            AddMachineSheet()
+        }
+        .sheet(item: starterMachine) { machine in
+            StarterSheet(machine: machine)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.refreshSystemAppearance() }
+        }
+    }
+
+    private var starterMachine: Binding<Machine?> {
+        Binding(
+            get: { model.offerStartersFor },
+            set: { newValue in
+                if newValue == nil, let machine = model.offerStartersFor {
+                    model.addStarters(machine, offers: [])
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var devices: some View {
+        if model.machines.isEmpty {
+            empty
+        } else {
+            List {
+                if let banner = model.banner, model.bannerAppliesToList {
+                    Text(banner)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(model.machines) { machine in
+                    NavigationLink {
+                        MachineScreen(machineID: machine.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            PhoneIcon(icon: machine.icon, size: 18)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(machine.name)
+                                Text(machine.host)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .contextMenu { machineMenu(machine) }
+                }
+            }
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 14) {
+            if let banner = model.banner {
+                Text(banner)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
+            PhoneMark()
+                .frame(width: 44, height: 40)
+            Text("Fob")
+                .font(.title2)
+            PhoneBrand.gradient
+                .frame(width: 72, height: 2)
+            Text("The password is used once to install a login key and is not saved.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+            Button("Add Device") { showAdd = true }
+                .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func machineMenu(_ machine: Machine) -> some View {
+        let index = model.machines.firstIndex(where: { $0.id == machine.id }) ?? 0
+        Button("Move Up") { model.moveMachine(machine, by: -1) }
+            .disabled(index == 0)
+        Button("Move Down") { model.moveMachine(machine, by: 1) }
+            .disabled(index == model.machines.count - 1)
+    }
+}
+
+private struct MachineScreen: View {
+    @EnvironmentObject private var model: PhoneModel
+    var machineID: UUID
+    @State private var pendingRun: CommandButton?
+    @State private var editing: CommandButton?
+    @State private var showAdd = false
+    @State private var showSettings = false
+    @State private var pendingRemove: CommandButton?
+
+    private var machine: Machine? {
+        model.machines.first { $0.id == machineID }
+    }
+
+    var body: some View {
+        Group {
+            if let machine {
+                content(machine)
+            } else {
+                Color.clear
+            }
+        }
+        .navigationTitle(machine?.name ?? "Fob")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.automatic, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    model.toggleButtonGrid(machineID)
+                } label: {
+                    Image(systemName: model.showsButtonGrid(machineID) ? "list.bullet" : "square.grid.2x2")
+                }
+                .accessibilityLabel(model.showsButtonGrid(machineID) ? "Show as a list" : "Show as a grid")
+                .disabled(machine == nil || model.buttons(for: machine!).isEmpty)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings") { showSettings = true }
+                    .disabled(machine == nil)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showAdd = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add Button")
+                    .disabled(machine == nil)
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            if let machine {
+                MachineSettingsSheet(machine: machine)
+            }
+        }
+        .sheet(isPresented: $showAdd) {
+            ButtonSheet(machineID: machineID, button: nil)
+        }
+        .sheet(item: $editing) { button in
+            ButtonSheet(machineID: machineID, button: button)
+        }
+        .alert("Run \(pendingRun?.title ?? "command")?", isPresented: runPresented) {
+            Button("Run") { if let pendingRun { model.run(pendingRun) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(pendingRun?.command ?? "")
+        }
+        .confirmationDialog("Remove \(pendingRemove?.title ?? "button")?", isPresented: removePresented, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let pendingRemove { model.deleteButton(pendingRemove.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Removes this button from Fob. The machine is left as it is.")
+        }
+        .sheet(item: $model.commandResult) { result in
+            NavigationStack {
+                ScrollView {
+                    Text(result.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding()
+                }
+                .navigationTitle(result.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { model.commandResult = nil }
+                    }
+                }
+            }
+        }
+    }
+
+    private var runPresented: Binding<Bool> {
+        Binding(get: { pendingRun != nil }, set: { if !$0 { pendingRun = nil } })
+    }
+
+    private var removePresented: Binding<Bool> {
+        Binding(get: { pendingRemove != nil }, set: { if !$0 { pendingRemove = nil } })
+    }
+
+    @ViewBuilder
+    private func content(_ machine: Machine) -> some View {
+        let rows = model.buttons(for: machine)
+        if model.showsButtonGrid(machine.id) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    bannerBlock(machine)
+                    Text("\(machine.user)@\(machine.host)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if rows.isEmpty {
+                        Text("No buttons yet. Add one, such as Reboot or Uptime.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, button in
+                                buttonRow(button, index: index, count: rows.count, machine: machine)
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+                                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+        } else {
+            buttonList(machine, rows: rows)
+        }
+    }
+
+    @ViewBuilder
+    private func bannerBlock(_ machine: Machine) -> some View {
+        if let banner = model.banner {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(banner)
+                    .foregroundStyle(.secondary)
+                if banner == ResultReading.sudoNeedsARule {
+                    Text(ButtonRules.sudoRule(for: machine.user))
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                    Text("The password is not sent.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if banner == SSHFailureFormatting.unknownHostKey {
+                    Button("Trust host key") { model.trust(machine, replaceExisting: false) }
+                        .disabled(model.busyMachineIDs.contains(machine.id))
+                }
+                if banner == SSHFailureFormatting.hostKeyChanged {
+                    Button("Trust new key") { model.trust(machine, replaceExisting: true) }
+                        .disabled(model.busyMachineIDs.contains(machine.id))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func buttonList(_ machine: Machine, rows: [CommandButton]) -> some View {
+        List {
+            if model.banner != nil {
+                Section { bannerBlock(machine) }
+            }
+            Section {
+                Text("\(machine.user)@\(machine.host)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if rows.isEmpty {
+                Text("No buttons yet. Add one, such as Reboot or Uptime.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, button in
+                buttonRow(button, index: index, count: rows.count, machine: machine)
+            }
+        }
+    }
+
+    private func buttonRow(_ button: CommandButton, index: Int, count: Int, machine: Machine) -> some View {
+        let running = model.busyButtonIDs.contains(button.id)
+        let busy = model.busyMachineIDs.contains(machine.id)
+        return HStack {
+            Button {
+                if button.confirm {
+                    pendingRun = button
+                } else {
+                    model.run(button)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(statusTitle(button))
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        if running { ProgressView().controlSize(.small) }
+                    }
+                    Text(button.command)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .disabled(busy)
+            if running {
+                Button("Stop") { model.stop(button) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .contextMenu {
+            Button("Run") {
+                if button.confirm { pendingRun = button } else { model.run(button) }
+            }
+            .disabled(busy)
+            Button("Button Settings") { editing = button }
+            Button("Move Up") { model.moveButton(button, by: -1) }
+                .disabled(index == 0)
+            Button("Move Down") { model.moveButton(button, by: 1) }
+                .disabled(index == count - 1)
+            Divider()
+            Button("Remove", role: .destructive) { pendingRemove = button }
+                .disabled(running)
+        }
+    }
+
+    private func statusTitle(_ button: CommandButton) -> String {
+        if model.sentButtonIDs.contains(button.id) { return "Sent" }
+        if model.failedButtonIDs.contains(button.id) { return "Failed" }
+        return button.title
+    }
+}
+
+private struct AddMachineSheet: View {
+    @EnvironmentObject private var model: PhoneModel
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var nearby = NearbySSH()
+    @State private var name = ""
+    @State private var host = ""
+    @State private var user = ""
+    @State private var password = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                    TextField("Host", text: $host)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("SSH user", text: $user)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("SSH password", text: $password)
+                }
+                Section {
+                    Text("The password is used once to install a login key and is not saved.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !nearby.machines.isEmpty {
+                    Section("Nearby") {
+                        ForEach(nearby.machines) { item in
+                            Button {
+                                if name.isEmpty { name = item.name }
+                                host = item.host
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(item.name)
+                                    Text(item.host).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                if let banner = model.banner {
+                    Section { Text(banner).foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle("Add Machine")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Pair") {
+                        model.pair(name: name, host: host, user: user, password: password)
+                        password = ""
+                    }
+                    .disabled(model.isPairing || name.trimmingCharacters(in: .whitespaces).isEmpty || host.isEmpty || user.isEmpty || password.isEmpty)
+                }
+            }
+            .onAppear { nearby.start() }
+            .onDisappear { nearby.stop() }
+            .onChange(of: model.machines.count) { _, _ in
+                if model.offerStartersFor != nil { dismiss() }
+            }
+        }
+    }
+}
+
+private struct StarterSheet: View {
+    @EnvironmentObject private var model: PhoneModel
+    var machine: Machine
+    @State private var chosen: Set<String>
+
+    init(machine: Machine) {
+        self.machine = machine
+        _chosen = State(initialValue: Set(ButtonRules.starterOffers.filter(\.startsOn).map(\.title)))
+    }
+
+    var body: some View {
+        let showsRule = ButtonRules.starterOffers.contains { $0.needsSudoRule && chosen.contains($0.title) }
+        NavigationStack {
+            Form {
+                Section {
+                    Text("These run on \(machine.name). You can change them later.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section {
+                    ForEach(ButtonRules.starterOffers) { offer in
+                        Toggle(isOn: binding(offer.title)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(offer.title)
+                                Text(offer.command).font(.caption).foregroundStyle(.secondary)
+                                if offer.needsSudoRule {
+                                    Text("Needs a passwordless sudo rule. The password is not sent.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                if showsRule {
+                    Section {
+                        Text("Add this rule for \(machine.user) before those buttons will work: \(ButtonRules.sudoRule(for: machine.user))")
+                            .font(.caption)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            .navigationTitle("Add buttons")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Skip") { model.addStarters(machine, offers: []) }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        let offers = ButtonRules.starterOffers.filter { chosen.contains($0.title) }
+                        model.addStarters(machine, offers: offers)
+                    }
+                }
+            }
+        }
+    }
+
+    private func binding(_ title: String) -> Binding<Bool> {
+        Binding(get: { chosen.contains(title) }, set: { on in
+            if on { chosen.insert(title) } else { chosen.remove(title) }
+        })
+    }
+}
+
+private struct ButtonSheet: View {
+    @EnvironmentObject private var model: PhoneModel
+    @Environment(\.dismiss) private var dismiss
+    var machineID: UUID
+    var button: CommandButton?
+    @State private var title = ""
+    @State private var command = ""
+    @State private var confirm = true
+    @State private var showResult = false
+    @State private var timeout = "20"
+    @State private var askDelete = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $title)
+                    TextField("Command", text: $command, axis: .vertical)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    if button == nil {
+                        ForEach(ButtonRules.suggestions, id: \.title) { suggestion in
+                            Button(suggestion.title) {
+                                title = suggestion.title
+                                command = suggestion.command
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Toggle("Ask before running", isOn: $confirm)
+                    Text("Asks before this button runs. Cancel sends nothing.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Toggle("Show the result", isOn: $showResult)
+                    Text("Opens the output in a window you can scroll and copy. Off shows nothing about the result.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextField("Timeout seconds", text: $timeout)
+                        .keyboardType(.numberPad)
+                }
+                if button != nil {
+                    Section {
+                        Button("Delete", role: .destructive) { askDelete = true }
+                            .disabled(model.busyButtonIDs.contains(button?.id ?? UUID()))
+                    }
+                }
+                if let banner = model.banner {
+                    Section { Text(banner).foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle(button == nil ? "Add Button" : "Button Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+            }
+            .onAppear {
+                confirm = model.settings.confirmNewButtons
+                if let button {
+                    title = button.title
+                    command = button.command
+                    confirm = button.confirm
+                    showResult = button.showResult
+                    timeout = String(button.timeoutSeconds)
+                }
+            }
+            .confirmationDialog("Remove \(button?.title ?? "button")?", isPresented: $askDelete, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    if let button { model.deleteButton(button.id) }
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Removes this button from Fob. The machine is left as it is.")
+            }
+        }
+    }
+
+    private func save() {
+        let seconds = Int(timeout) ?? 0
+        if let button {
+            var copy = button
+            copy.title = title
+            copy.command = command
+            copy.confirm = confirm
+            copy.showResult = showResult
+            copy.timeoutSeconds = seconds
+            if model.updateButton(copy) { dismiss() }
+        } else if model.addButton(
+            machineID: machineID,
+            title: title,
+            command: command,
+            confirm: confirm,
+            showResult: showResult,
+            timeout: seconds
+        ) {
+            dismiss()
+        }
+    }
+}
+
+private struct MachineSettingsSheet: View {
+    @EnvironmentObject private var model: PhoneModel
+    @Environment(\.dismiss) private var dismiss
+    var machine: Machine
+    @State private var name = ""
+    @State private var host = ""
+    @State private var user = ""
+    @State private var port = "22"
+    @State private var timeout = "8"
+    @State private var icon = MachineIcon.pc.rawValue
+    @State private var password = ""
+    @State private var showRemove = false
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                    TextField("Host", text: $host)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("SSH user", text: $user)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Port", text: $port).keyboardType(.numberPad)
+                    TextField("Connect timeout", text: $timeout).keyboardType(.numberPad)
+                }
+                Section("Passwordless sudo") {
+                    Text(ButtonRules.sudoRule(for: user))
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                    Button(copied ? "Copied" : "Copy") {
+                        UIPasteboard.general.string = ButtonRules.sudoRule(for: user)
+                        copied = true
+                    }
+                    Text("The password is not sent.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section("Icon") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76))], spacing: 8) {
+                        ForEach(MachineIcon.allCases, id: \.self) { item in
+                            Button {
+                                icon = item.rawValue
+                            } label: {
+                                VStack(spacing: 4) {
+                                    PhoneIcon(icon: item.rawValue, size: 18)
+                                    Text(item.title).font(.caption2)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(icon == item.rawValue ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                Section {
+                    Button("Test") { model.test(edited()) }
+                    Button("Trust host key") { model.trust(edited(), replaceExisting: false) }
+                    Button("Replace saved host key") { model.trust(edited(), replaceExisting: true) }
+                    Text("Trust saves this machine's identity. Replace forgets the saved one first. Use Replace only if you changed the machine on purpose.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .disabled(model.busyMachineIDs.contains(machine.id))
+                Section {
+                    SecureField("SSH password", text: $password)
+                    Button("Pair Again") {
+                        model.pairAgain(edited(), password: password)
+                        password = ""
+                    }
+                    .disabled(model.isPairing || password.isEmpty)
+                    Text("The password is used once to install a login key and is not saved.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section {
+                    Button("Delete", role: .destructive) { showRemove = true }
+                        .disabled(model.busyMachineIDs.contains(machine.id))
+                }
+                if let banner = model.banner {
+                    Section { Text(banner).foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle("Machine Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        if model.updateMachine(edited()) { dismiss() }
+                    }
+                }
+            }
+            .onAppear {
+                name = machine.name
+                host = machine.host
+                user = machine.user
+                port = String(machine.port)
+                timeout = String(machine.connectTimeoutSeconds)
+                icon = machine.icon
+            }
+            .sheet(isPresented: $showRemove) {
+                RemoveMachineSheet(machine: edited()) { dismiss() }
+            }
+        }
+    }
+
+    private func edited() -> Machine {
+        var copy = machine
+        copy.name = name
+        copy.host = host
+        copy.user = user
+        copy.port = Int(port) ?? 0
+        copy.connectTimeoutSeconds = Int(timeout) ?? 0
+        copy.icon = icon
+        return copy
+    }
+}
+
+private struct RemoveMachineSheet: View {
+    @EnvironmentObject private var model: PhoneModel
+    @Environment(\.dismiss) private var dismiss
+    var machine: Machine
+    var onRemoved: () -> Void
+    @State private var revoke = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Removes it from Fob. The login key stays on the machine unless you also remove it below.")
+                }
+                Section {
+                    Toggle("Also remove the login key from the machine", isOn: $revoke)
+                    Text("Fob logs in with the existing key and removes only that key. The key on this iPhone stays. The password is not sent.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Remove \(machine.name)?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Remove", role: .destructive) {
+                        model.removeMachine(machine, revokeKey: revoke)
+                        dismiss()
+                        onRemoved()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PhoneSettings: View {
+    @EnvironmentObject private var model: PhoneModel
+    @State private var exportURL: URL?
+    @State private var showImporter = false
+    @State private var pendingImport: Data?
+    @State private var showImportChoice = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Appearance", selection: appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Toggle("New buttons ask before running", isOn: confirmNew)
+                Text("Starts each new button with Ask before running turned on.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("App")
+            }
+            Section {
+                Button("Export machines") { export() }
+                Button("Import machines") { showImporter = true }
+                Text("Saves machines and buttons. The login key stays on this iPhone.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let transferMessage = model.transferMessage {
+                    Text(transferMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Transfer")
+            }
+            Section {
+                Text("The phone keeps its own machines and its own login key. A password is used once and is not saved. Keep Fob open while a command is running.")
+                Text("Updates come from Shrimpweb Repo in AltStore or SideStore.")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .sheet(item: exportItem) { item in
+            ShareLink(item: item.url) { Text("Share Fob.json") }
+                .padding()
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url) {
+                pendingImport = data
+                showImportChoice = true
+            }
+        }
+        .confirmationDialog("Import machines?", isPresented: $showImportChoice, titleVisibility: .visible) {
+            Button("Replace the list") { apply(.replace) }
+            Button("Add to the list") { apply(.add) }
+            Button("Cancel", role: .cancel) { pendingImport = nil }
+        } message: {
+            Text("Add skips a machine with the same host, user, and port. The login key stays on this iPhone.")
+        }
+    }
+
+    private var appearance: Binding<AppAppearance> {
+        Binding(get: { model.settings.appearance }, set: { model.setAppearance($0) })
+    }
+
+    private var confirmNew: Binding<Bool> {
+        Binding(get: { model.settings.confirmNewButtons }, set: { model.setConfirmNewButtons($0) })
+    }
+
+    private var exportItem: Binding<ExportFile?> {
+        Binding(get: { exportURL.map(ExportFile.init) }, set: { exportURL = $0?.url })
+    }
+
+    private func export() {
+        exportURL = try? model.exportFile()
+    }
+
+    private func apply(_ mode: ImportMode) {
+        guard let pendingImport else { return }
+        model.importPortable(pendingImport, mode: mode)
+        self.pendingImport = nil
+    }
+}
+
+private struct ExportFile: Identifiable {
+    var id: String { url.path }
+    var url: URL
+}
+
+private enum PhoneBrand {
+    static let purple = Color(red: 0x85 / 255, green: 0x59 / 255, blue: 0xA5 / 255)
+    static let teal = Color(red: 0x59 / 255, green: 0xA5 / 255, blue: 0x9A / 255)
+    static var gradient: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: purple, location: 0.10),
+                .init(color: teal, location: 0.90)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+}
+
+private struct PhoneMark: View {
+    var body: some View {
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            var mark = Path()
+            let radius = side * 0.44
+            let outer = radius * 0.30
+            mark.addPath(hexagon(center: center, radius: radius, corner: outer))
+            let inner = outer - radius * 0.173
+            let pitch = radius * 0.67
+            for row in 0..<2 {
+                for column in 0..<2 {
+                    let point = CGPoint(
+                        x: center.x + (CGFloat(column) - 0.5) * pitch,
+                        y: center.y + (CGFloat(row) - 0.5) * pitch
+                    )
+                    mark.addEllipse(in: CGRect(x: point.x - outer, y: point.y - outer, width: outer * 2, height: outer * 2))
+                    mark.addEllipse(in: CGRect(x: point.x - inner, y: point.y - inner, width: inner * 2, height: inner * 2))
+                }
+            }
+            context.fill(mark, with: .foreground, style: FillStyle(eoFill: true))
+        }
+    }
+
+    private func hexagon(center: CGPoint, radius: CGFloat, corner: CGFloat) -> Path {
+        var points: [CGPoint] = []
+        for index in 0..<6 {
+            let angle = (CGFloat(index) * 60 - 90) * .pi / 180
+            points.append(CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius))
+        }
+        var path = Path()
+        for index in 0..<6 {
+            let current = points[index]
+            let next = points[(index + 1) % 6]
+            let previous = points[(index + 5) % 6]
+            let toPrev = CGPoint(x: previous.x - current.x, y: previous.y - current.y)
+            let toNext = CGPoint(x: next.x - current.x, y: next.y - current.y)
+            let prevLen = hypot(toPrev.x, toPrev.y)
+            let nextLen = hypot(toNext.x, toNext.y)
+            let start = CGPoint(x: current.x + toPrev.x / prevLen * corner, y: current.y + toPrev.y / prevLen * corner)
+            let end = CGPoint(x: current.x + toNext.x / nextLen * corner, y: current.y + toNext.y / nextLen * corner)
+            if index == 0 { path.move(to: start) } else { path.addLine(to: start) }
+            path.addQuadCurve(to: end, control: current)
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct PhoneIcon: View {
+    var icon: String
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
+                .fill(PhoneBrand.gradient.opacity(0.18))
+            glyph
+        }
+        .frame(width: size + 16, height: size + 16)
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        let resolved = MachineIcon.resolved(icon)
+        switch resolved {
+        case .linux:
+            Image(systemName: "terminal").font(.system(size: size))
+        case .windows:
+            Image(systemName: "pc").font(.system(size: size))
+        default:
+            Image(systemName: resolved.rawValue).font(.system(size: size))
+        }
+    }
+}
+
+extension PhoneModel {
+    var bannerAppliesToList: Bool {
+        banner != nil
+    }
+}

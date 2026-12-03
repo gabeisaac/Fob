@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import CryptoKit
+#endif
 
 public enum KeyMaterial {
     public static func isInstallablePublicKey(_ line: String) -> Bool {
@@ -47,6 +50,16 @@ public enum KeyLoginError: Error, Equatable, CustomStringConvertible {
 public enum ManagedKey {
     public static let fileName = "id_ed25519"
 
+    public static func publicKeyLine(forPrivateKey path: String) throws -> String {
+        let publicURL = URL(fileURLWithPath: path).appendingPathExtension("pub")
+        let text = try String(contentsOf: publicURL, encoding: .utf8)
+        guard let line = text.split(whereSeparator: \.isNewline).first.map(String.init),
+              KeyMaterial.isInstallablePublicKey(line) else {
+            throw KeyLoginError.couldNotReadKey
+        }
+        return line
+    }
+
     #if os(macOS)
     public static func loadOrCreate(in directory: URL) throws -> (privateKeyPath: String, publicKeyLine: String) {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -69,15 +82,21 @@ public enum ManagedKey {
         }
         return (privateURL.path, line)
     }
-
-    public static func publicKeyLine(forPrivateKey path: String) throws -> String {
-        let publicURL = URL(fileURLWithPath: path).appendingPathExtension("pub")
-        let text = try String(contentsOf: publicURL, encoding: .utf8)
-        guard let line = text.split(whereSeparator: \.isNewline).first.map(String.init),
-              KeyMaterial.isInstallablePublicKey(line) else {
-            throw KeyLoginError.couldNotReadKey
+    #elseif os(iOS)
+    public static func loadOrCreate(in directory: URL) throws -> (privateKeyPath: String, publicKeyLine: String) {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let privateURL = directory.appendingPathComponent(fileName)
+        let publicURL = privateURL.appendingPathExtension("pub")
+        if !FileManager.default.fileExists(atPath: privateURL.path) {
+            let key = Curve25519.Signing.PrivateKey()
+            let pem = Ed25519OpenSSH.privateKeyPEM(key, comment: "fob")
+            let line = Ed25519OpenSSH.publicKeyLine(key, comment: "fob")
+            guard KeyMaterial.isInstallablePublicKey(line) else { throw KeyLoginError.couldNotCreateKey }
+            try Data(pem.utf8).write(to: privateURL, options: .atomic)
+            try Data((line + "\n").utf8).write(to: publicURL, options: .atomic)
         }
-        return line
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: privateURL.path)
+        return (privateURL.path, try publicKeyLine(forPrivateKey: privateURL.path))
     }
     #endif
 }

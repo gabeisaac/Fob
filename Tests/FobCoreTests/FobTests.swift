@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import FobCore
@@ -354,6 +355,14 @@ struct FobTests {
         #expect(throws: AppUpdateError.noRelease) {
             try AppUpdate.macRelease(from: Data(foreign.utf8))
         }
+    }
+
+    @Test func anEd25519KeyRoundTrips() throws {
+        let key = Curve25519.Signing.PrivateKey()
+        let pem = Ed25519OpenSSH.privateKeyPEM(key, comment: "fob")
+        let parsed = try Ed25519OpenSSH.privateKey(fromPEM: pem)
+        #expect(parsed.rawRepresentation == key.rawRepresentation)
+        #expect(KeyMaterial.isInstallablePublicKey(Ed25519OpenSSH.publicKeyLine(key, comment: "fob")))
     }
 }
 
