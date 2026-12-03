@@ -234,7 +234,8 @@ final class FobModel: ObservableObject {
         command: String,
         confirm: Bool,
         showResult: Bool,
-        timeout: Int
+        timeout: Int,
+        icon: String = FobIcon.terminal.rawValue
     ) -> Bool {
         let button = CommandButton(
             machineID: machineID,
@@ -243,7 +244,8 @@ final class FobModel: ObservableObject {
             confirm: confirm,
             showResult: showResult,
             timeoutSeconds: timeout,
-            order: (buttons.filter { $0.machineID == machineID }.map(\.order).max() ?? -1) + 1
+            order: (buttons.filter { $0.machineID == machineID }.map(\.order).max() ?? -1) + 1,
+            icon: FobIcon.symbol(for: icon, fallback: .terminal)
         )
         if let message = Validation.buttonMessage(button) {
             banner = message
@@ -261,6 +263,7 @@ final class FobModel: ObservableObject {
         var copy = button
         copy.title = Validation.trimmed(copy.title)
         copy.command = Validation.trimmed(copy.command)
+        copy.icon = FobIcon.symbol(for: copy.icon, fallback: .terminal)
         if let message = Validation.buttonMessage(copy) {
             banner = message
             return false

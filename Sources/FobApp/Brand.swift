@@ -121,7 +121,7 @@ struct IconTile: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
                 .fill(Brand.gradient.opacity(0.18))
-            MachineGlyph(icon: icon, size: size)
+            FobGlyph(icon: icon, size: size, fallback: .pc)
         }
     }
 }

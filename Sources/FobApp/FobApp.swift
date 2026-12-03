@@ -52,8 +52,10 @@ private struct MenuBarMenu: View {
                 if model.busyButtonIDs.contains(button.id) {
                     Button("Stop") { model.stop(button) }
                 } else {
-                    Button(menuTitle(button)) {
+                    Button {
                         run(button)
+                    } label: {
+                        Label(menuTitle(button), systemImage: FobIcon.resolve(button.icon, fallback: .terminal).menuSymbol)
                     }
                     .disabled(model.busyMachineIDs.contains(machine.id))
                 }

@@ -237,7 +237,7 @@ final class PhoneModel: ObservableObject {
     }
 
     @discardableResult
-    func addButton(machineID: UUID, title: String, command: String, confirm: Bool, showResult: Bool, timeout: Int) -> Bool {
+    func addButton(machineID: UUID, title: String, command: String, confirm: Bool, showResult: Bool, timeout: Int, icon: String = FobIcon.terminal.rawValue) -> Bool {
         let order = buttons(for: Machine(id: machineID, name: "", host: "a", user: "a")).count
         let button = CommandButton(
             machineID: machineID,
@@ -246,7 +246,8 @@ final class PhoneModel: ObservableObject {
             confirm: confirm,
             showResult: showResult,
             timeoutSeconds: timeout,
-            order: order
+            order: order,
+            icon: FobIcon.symbol(for: icon, fallback: .terminal)
         )
         if let message = Validation.buttonMessage(button) {
             banner = message
@@ -264,6 +265,7 @@ final class PhoneModel: ObservableObject {
         var copy = button
         copy.title = Validation.trimmed(copy.title)
         copy.command = Validation.trimmed(copy.command)
+        copy.icon = FobIcon.symbol(for: copy.icon, fallback: .terminal)
         if let message = Validation.buttonMessage(copy) {
             banner = message
             return false

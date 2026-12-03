@@ -102,14 +102,15 @@ struct ContentView: View {
         }
         .sheet(isPresented: $addingButton) {
             if let machine = model.selectedMachine {
-                ButtonSheet(button: nil, asksByDefault: model.settings.confirmNewButtons) { title, command, confirm, showResult, timeout in
+                ButtonSheet(button: nil, asksByDefault: model.settings.confirmNewButtons) { title, command, confirm, showResult, timeout, icon in
                     model.addButton(
                         machineID: machine.id,
                         title: title,
                         command: command,
                         confirm: confirm,
                         showResult: showResult,
-                        timeout: timeout
+                        timeout: timeout,
+                        icon: icon
                     )
                 }
             }
@@ -119,13 +120,14 @@ struct ContentView: View {
                 let removing = button
                 editingButton = nil
                 DispatchQueue.main.async { pendingRemoveButton = removing }
-            }) { title, command, confirm, showResult, timeout in
+            }) { title, command, confirm, showResult, timeout, icon in
                 var copy = button
                 copy.title = title
                 copy.command = command
                 copy.confirm = confirm
                 copy.showResult = showResult
                 copy.timeoutSeconds = timeout
+                copy.icon = icon
                 return model.updateButton(copy)
             }
         }
@@ -381,7 +383,7 @@ struct ContentView: View {
             .buttonStyle(.borderless)
             .help("Change icon")
             .popover(isPresented: iconPopover(for: machine.id), arrowEdge: .trailing) {
-                IconPicker(selected: machine.icon) { icon in
+                FobIconPicker(selected: machine.icon, fallback: .pc) { icon in
                     var copy = machine
                     copy.icon = icon.rawValue
                     _ = model.updateMachine(copy)
@@ -467,14 +469,15 @@ struct ContentView: View {
         let running = model.busyButtonIDs.contains(button.id)
         return HStack(spacing: 0) {
             RunningEdge(running: running)
-            HStack(alignment: .center, spacing: 12) {
-                Button {
-                    if model.tapped(button) {
-                        pendingRun = button
-                    } else {
-                        model.run(button)
-                    }
-                } label: {
+            Button {
+                if model.tapped(button) {
+                    pendingRun = button
+                } else {
+                    model.run(button)
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    FobGlyph(icon: button.icon, fallback: .terminal)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             Text(buttonStatusTitle(button))
@@ -489,11 +492,16 @@ struct ContentView: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .disabled(machineBusy)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.leading, 14)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(machineBusy)
 
+            HStack(alignment: .center, spacing: 12) {
                 if running {
                     Button("Stop") { model.stop(button) }
                         .help("Stop this command")
@@ -514,7 +522,9 @@ struct ContentView: View {
                 .buttonStyle(.borderless)
                 .help("Button settings")
             }
-            .padding(14)
+            .padding(.leading, 12)
+            .padding(.trailing, 14)
+            .padding(.vertical, 14)
         }
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -761,7 +771,7 @@ private struct ButtonSheet: View {
     var button: CommandButton?
     var asksByDefault: Bool
     var onAskDelete: (() -> Void)? = nil
-    var onSave: (String, String, Bool, Bool, Int) -> Bool
+    var onSave: (String, String, Bool, Bool, Int, String) -> Bool
     @EnvironmentObject private var model: FobModel
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -769,12 +779,31 @@ private struct ButtonSheet: View {
     @State private var confirm = true
     @State private var showResult = false
     @State private var timeout = 20
+    @State private var icon = FobIcon.terminal.rawValue
+    @State private var showIcons = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(button == nil ? "Add Button" : "Button Settings").font(.title2)
             TextField("Name", text: $title)
             TextField("Command", text: $command)
+            HStack(spacing: 10) {
+                FobGlyph(icon: icon, fallback: .terminal)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Icon")
+                    Text(FobIcon.title(for: icon, fallback: .terminal))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Choose Icon") { showIcons = true }
+            }
+            .popover(isPresented: $showIcons, arrowEdge: .bottom) {
+                FobIconPicker(selected: icon, fallback: .terminal) { picked in
+                    icon = picked.rawValue
+                    showIcons = false
+                }
+            }
             if button == nil {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading) {
                     ForEach(ButtonRules.suggestions, id: \.title) { suggestion in
@@ -810,7 +839,7 @@ private struct ButtonSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Save") {
-                    if onSave(title, command, confirm, showResult, timeout) { dismiss() }
+                    if onSave(title, command, confirm, showResult, timeout, icon) { dismiss() }
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || command.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -825,6 +854,7 @@ private struct ButtonSheet: View {
                 confirm = button.confirm
                 showResult = button.showResult
                 timeout = button.timeoutSeconds
+                icon = FobIcon.symbol(for: button.icon, fallback: .terminal)
             } else {
                 confirm = asksByDefault
             }
@@ -847,7 +877,8 @@ private struct MachineSettingsSheet: View {
     @State private var user = ""
     @State private var port = 22
     @State private var timeout = 8
-    @State private var icon = MachineIcon.pc.rawValue
+    @State private var icon = FobIcon.pc.rawValue
+    @State private var showIcons = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -858,9 +889,22 @@ private struct MachineSettingsSheet: View {
                     TextField("Host", text: $host)
                     TextField("SSH user", text: $user)
                     SudoRuleBlock(user: user, showsHeading: true)
-                    Text("Icon").font(.headline)
-                    IconPicker(selected: icon) { picked in
-                        icon = picked.rawValue
+                    HStack(spacing: 10) {
+                        FobGlyph(icon: icon, fallback: .pc)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Icon")
+                            Text(FobIcon.title(for: icon, fallback: .pc))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Choose Icon") { showIcons = true }
+                    }
+                    .popover(isPresented: $showIcons, arrowEdge: .bottom) {
+                        FobIconPicker(selected: icon, fallback: .pc) { picked in
+                            icon = picked.rawValue
+                            showIcons = false
+                        }
                     }
                     Stepper("SSH port: \(port)", value: $port, in: 1...65535)
                     Stepper("Connect timeout: \(timeout) seconds", value: $timeout, in: 3...60)
@@ -893,7 +937,7 @@ private struct MachineSettingsSheet: View {
                     copy.user = user
                     copy.port = port
                     copy.connectTimeoutSeconds = timeout
-                    copy.icon = icon
+                    copy.icon = FobIcon.symbol(for: icon, fallback: .pc)
                     if onSave(copy) { dismiss() }
                 }
                 .keyboardShortcut(.defaultAction)

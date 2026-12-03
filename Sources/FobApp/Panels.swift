@@ -3,12 +3,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 import FobCore
 
-struct MachineGlyph: View {
+struct FobGlyph: View {
     var icon: String
     var size: CGFloat = 16
+    var fallback: FobIcon = .terminal
 
     var body: some View {
-        let resolved = MachineIcon.resolved(icon)
+        let resolved = FobIcon.resolve(icon, fallback: fallback)
         Group {
             if resolved == .linux {
                 LinuxMark()
@@ -19,45 +20,54 @@ struct MachineGlyph: View {
                     .font(.system(size: size))
             }
         }
-        .frame(width: size + 6, height: size + 6)
-        .accessibilityLabel(resolved.title)
+        .frame(width: size + 8, height: size + 8)
+        .accessibilityHidden(true)
     }
 }
 
-struct IconPicker: View {
+struct FobIconPicker: View {
     var selected: String
-    var onPick: (MachineIcon) -> Void
+    var fallback: FobIcon
+    var onPick: (FobIcon) -> Void
 
-    private let columns = [GridItem(.adaptive(minimum: 72), spacing: 8)]
+    private let columns = [GridItem(.adaptive(minimum: 76), spacing: 8)]
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(MachineIcon.allCases, id: \.self) { icon in
-                Button {
-                    onPick(icon)
-                } label: {
-                    VStack(spacing: 4) {
-                        MachineGlyph(icon: icon.rawValue, size: 20)
-                            .frame(height: 26)
-                        Text(icon.title)
-                            .font(.caption2)
-                            .lineLimit(1)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(FobIcon.Group.allCases, id: \.self) { group in
+                    Text(group.rawValue)
+                        .font(.headline)
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(FobIcon.allCases.filter { $0.group == group }) { icon in
+                            Button {
+                                onPick(icon)
+                            } label: {
+                                VStack(spacing: 4) {
+                                    FobGlyph(icon: icon.rawValue, size: 18, fallback: fallback)
+                                        .frame(height: 26)
+                                    Text(icon.title)
+                                        .font(.caption2)
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(icon == FobIcon.resolve(selected, fallback: fallback)
+                                              ? Color.accentColor.opacity(0.18)
+                                              : Color.clear)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .help(icon.title)
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(icon.rawValue == MachineIcon.resolved(selected).rawValue
-                                  ? Color.accentColor.opacity(0.18)
-                                  : Color.clear)
-                    )
                 }
-                .buttonStyle(.plain)
-                .help(icon.title)
             }
+            .padding(16)
         }
-        .padding(12)
-        .frame(minWidth: 300)
+        .frame(width: 440, height: 420)
     }
 }
 

@@ -12,28 +12,9 @@ struct PhoneRootView: View {
         TabView {
             NavigationStack {
                 devices
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(PhoneBrand.gradient, for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
-                    .toolbarColorScheme(.dark, for: .navigationBar)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            HStack(spacing: 7) {
-                                PhoneMark()
-                                    .frame(width: 22, height: 20)
-                                    .foregroundStyle(.white)
-                                Text("Fob")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .italic()
-                                    .foregroundStyle(.white)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("Fob")
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button { showAdd = true } label: { Image(systemName: "plus") }
-                                .accessibilityLabel("Add Device")
-                        }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        brandBar
                     }
             }
             .tabItem { Label("Devices", systemImage: "square.grid.2x2") }
@@ -64,6 +45,37 @@ struct PhoneRootView: View {
                 }
             }
         )
+    }
+
+    private var brandBar: some View {
+        HStack(spacing: 7) {
+            PhoneMark()
+                .frame(width: 22, height: 20)
+            Text("Fob")
+                .font(.system(size: 16, weight: .semibold))
+                .italic()
+            Spacer(minLength: 12)
+            Button { showAdd = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add Device")
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .background {
+            ZStack {
+                PhoneBrand.gradient
+                TopGradientFill()
+            }
+        }
+        .background(PhoneStatusBarStyle())
     }
 
     @ViewBuilder
@@ -244,9 +256,8 @@ private struct MachineScreen: View {
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, button in
-                                buttonRow(button, index: index, count: rows.count, machine: machine)
-                                    .padding(10)
-                                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+                                buttonRow(button, index: index, count: rows.count, machine: machine, inset: 10)
+                                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
                                     .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
@@ -306,10 +317,10 @@ private struct MachineScreen: View {
         }
     }
 
-    private func buttonRow(_ button: CommandButton, index: Int, count: Int, machine: Machine) -> some View {
+    private func buttonRow(_ button: CommandButton, index: Int, count: Int, machine: Machine, inset: CGFloat = 0) -> some View {
         let running = model.busyButtonIDs.contains(button.id)
         let busy = model.busyMachineIDs.contains(machine.id)
-        return HStack {
+        return HStack(spacing: 8) {
             Button {
                 if button.confirm {
                     pendingRun = button
@@ -317,26 +328,35 @@ private struct MachineScreen: View {
                     model.run(button)
                 }
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(statusTitle(button))
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        if running { ProgressView().controlSize(.small) }
+                HStack(alignment: .center, spacing: 12) {
+                    PhoneGlyph(icon: button.icon, fallback: .terminal)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(statusTitle(button))
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            if running { ProgressView().controlSize(.small) }
+                        }
+                        Text(button.command)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
-                    Text(button.command)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(inset)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
             .disabled(busy)
             if running {
                 Button("Stop") { model.stop(button) }
                     .buttonStyle(.bordered)
+                    .padding(.trailing, inset)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contextMenu {
             Button("Run") {
                 if button.confirm { pendingRun = button } else { model.run(button) }
@@ -502,6 +522,8 @@ private struct ButtonSheet: View {
     @State private var confirm = true
     @State private var showResult = false
     @State private var timeout = "20"
+    @State private var icon = FobIcon.terminal.rawValue
+    @State private var showIcons = false
     @State private var askDelete = false
 
     var body: some View {
@@ -512,6 +534,23 @@ private struct ButtonSheet: View {
                     TextField("Command", text: $command, axis: .vertical)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    Button {
+                        showIcons = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            PhoneGlyph(icon: icon, fallback: .terminal)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Icon")
+                                Text(FobIcon.title(for: icon, fallback: .terminal))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if button == nil {
                         ForEach(ButtonRules.suggestions, id: \.title) { suggestion in
                             Button(suggestion.title) {
@@ -557,6 +596,13 @@ private struct ButtonSheet: View {
                     confirm = button.confirm
                     showResult = button.showResult
                     timeout = String(button.timeoutSeconds)
+                    icon = FobIcon.symbol(for: button.icon, fallback: .terminal)
+                }
+            }
+            .sheet(isPresented: $showIcons) {
+                PhoneIconPicker(selected: icon, fallback: .terminal) { picked in
+                    icon = picked.rawValue
+                    showIcons = false
                 }
             }
             .confirmationDialog("Remove \(button?.title ?? "button")?", isPresented: $askDelete, titleVisibility: .visible) {
@@ -580,6 +626,7 @@ private struct ButtonSheet: View {
             copy.confirm = confirm
             copy.showResult = showResult
             copy.timeoutSeconds = seconds
+            copy.icon = icon
             if model.updateButton(copy) { dismiss() }
         } else if model.addButton(
             machineID: machineID,
@@ -587,7 +634,8 @@ private struct ButtonSheet: View {
             command: command,
             confirm: confirm,
             showResult: showResult,
-            timeout: seconds
+            timeout: seconds,
+            icon: icon
         ) {
             dismiss()
         }
@@ -603,7 +651,8 @@ private struct MachineSettingsSheet: View {
     @State private var user = ""
     @State private var port = "22"
     @State private var timeout = "8"
-    @State private var icon = MachineIcon.pc.rawValue
+    @State private var icon = FobIcon.pc.rawValue
+    @State private var showIcons = false
     @State private var password = ""
     @State private var showRemove = false
     @State private var copied = false
@@ -634,21 +683,22 @@ private struct MachineSettingsSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Section("Icon") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76))], spacing: 8) {
-                        ForEach(MachineIcon.allCases, id: \.self) { item in
-                            Button {
-                                icon = item.rawValue
-                            } label: {
-                                VStack(spacing: 4) {
-                                    PhoneIcon(icon: item.rawValue, size: 18)
-                                    Text(item.title).font(.caption2)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(icon == item.rawValue ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                Section {
+                    Button {
+                        showIcons = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            PhoneGlyph(icon: icon, fallback: .pc)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Icon")
+                                Text(FobIcon.title(for: icon, fallback: .pc))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -701,6 +751,12 @@ private struct MachineSettingsSheet: View {
             .sheet(isPresented: $showRemove) {
                 RemoveMachineSheet(machine: edited()) { dismiss() }
             }
+            .sheet(isPresented: $showIcons) {
+                PhoneIconPicker(selected: icon, fallback: .pc) { picked in
+                    icon = picked.rawValue
+                    showIcons = false
+                }
+            }
         }
     }
 
@@ -711,7 +767,7 @@ private struct MachineSettingsSheet: View {
         copy.user = user
         copy.port = Int(port) ?? 0
         copy.connectTimeoutSeconds = Int(timeout) ?? 0
-        copy.icon = icon
+        copy.icon = FobIcon.symbol(for: icon, fallback: .pc)
         return copy
     }
 }
@@ -846,6 +902,72 @@ private struct ExportFile: Identifiable {
     var url: URL
 }
 
+private struct TopGradientFill: UIViewRepresentable {
+    func makeUIView(context: Context) -> Fill { Fill() }
+    func updateUIView(_ uiView: Fill, context: Context) {}
+
+    final class Fill: UIView {
+        private let gradient = CAGradientLayer()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            backgroundColor = .clear
+            gradient.colors = [
+                UIColor(red: 0x85 / 255, green: 0x59 / 255, blue: 0xA5 / 255, alpha: 1).cgColor,
+                UIColor(red: 0x59 / 255, green: 0xA5 / 255, blue: 0x9A / 255, alpha: 1).cgColor
+            ]
+            gradient.locations = [0.10, 0.90]
+            gradient.startPoint = CGPoint(x: 0, y: 0.5)
+            gradient.endPoint = CGPoint(x: 1, y: 0.5)
+            layer.addSublayer(gradient)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            var ancestor = superview
+            var steps = 0
+            while let view = ancestor, steps < 6 {
+                view.clipsToBounds = false
+                ancestor = view.superview
+                steps += 1
+            }
+            let top = window?.safeAreaInsets.top ?? 0
+            gradient.frame = CGRect(x: 0, y: -top, width: bounds.width, height: bounds.height + top)
+        }
+    }
+}
+
+private struct PhoneStatusBarStyle: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            navigationController?.navigationBar.barStyle = .black
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            navigationController?.navigationBar.barStyle = .default
+        }
+    }
+}
+
 private enum PhoneBrand {
     static let purple = Color(red: 0x85 / 255, green: 0x59 / 255, blue: 0xA5 / 255)
     static let teal = Color(red: 0x59 / 255, green: 0xA5 / 255, blue: 0x9A / 255)
@@ -911,6 +1033,79 @@ private struct PhoneMark: View {
     }
 }
 
+private struct PhoneGlyph: View {
+    var icon: String
+    var size: CGFloat = 18
+    var fallback: FobIcon = .terminal
+
+    var body: some View {
+        let resolved = FobIcon.resolve(icon, fallback: fallback)
+        Group {
+            if resolved == .linux {
+                LinuxMark()
+            } else if resolved == .windows {
+                WindowsMark()
+            } else {
+                Image(systemName: resolved.rawValue)
+                    .font(.system(size: size))
+            }
+        }
+        .frame(width: size + 8, height: size + 8)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct PhoneIconPicker: View {
+    var selected: String
+    var fallback: FobIcon
+    var onPick: (FobIcon) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private let columns = [GridItem(.adaptive(minimum: 76), spacing: 8)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(FobIcon.Group.allCases, id: \.self) { group in
+                        Text(group.rawValue)
+                            .font(.headline)
+                        LazyVGrid(columns: columns, spacing: 8) {
+                            ForEach(FobIcon.allCases.filter { $0.group == group }) { icon in
+                                Button {
+                                    onPick(icon)
+                                } label: {
+                                    VStack(spacing: 4) {
+                                        PhoneGlyph(icon: icon.rawValue, size: 18, fallback: fallback)
+                                        Text(icon.title)
+                                            .font(.caption2)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        icon == FobIcon.resolve(selected, fallback: fallback) ? Color.primary.opacity(0.08) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 8)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("Icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 private struct PhoneIcon: View {
     var icon: String
     var size: CGFloat
@@ -919,21 +1114,38 @@ private struct PhoneIcon: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.38, style: .continuous)
                 .fill(PhoneBrand.gradient.opacity(0.18))
-            glyph
+            PhoneGlyph(icon: icon, size: size, fallback: .pc)
         }
         .frame(width: size + 16, height: size + 16)
     }
+}
 
-    @ViewBuilder
-    private var glyph: some View {
-        let resolved = MachineIcon.resolved(icon)
-        switch resolved {
-        case .linux:
-            Image(systemName: "terminal").font(.system(size: size))
-        case .windows:
-            Image(systemName: "pc").font(.system(size: size))
-        default:
-            Image(systemName: resolved.rawValue).font(.system(size: size))
+private struct WindowsMark: View {
+    var body: some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 1) { pane; pane }
+            HStack(spacing: 1) { pane; pane }
+        }
+        .padding(1)
+    }
+
+    private var pane: some View {
+        RoundedRectangle(cornerRadius: 1, style: .continuous)
+    }
+}
+
+private struct LinuxMark: View {
+    var body: some View {
+        Canvas { context, size in
+            var body = Path()
+            body.addEllipse(in: CGRect(x: size.width * 0.18, y: size.height * 0.34, width: size.width * 0.64, height: size.height * 0.6))
+            var head = Path()
+            head.addEllipse(in: CGRect(x: size.width * 0.26, y: size.height * 0.04, width: size.width * 0.48, height: size.height * 0.48))
+            var beak = Path()
+            beak.addEllipse(in: CGRect(x: size.width * 0.64, y: size.height * 0.2, width: size.width * 0.24, height: size.height * 0.14))
+            context.fill(body, with: .foreground)
+            context.fill(head, with: .foreground)
+            context.fill(beak, with: .foreground)
         }
     }
 }

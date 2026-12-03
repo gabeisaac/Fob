@@ -16,7 +16,7 @@ public struct Machine: Identifiable, Codable, Equatable, Sendable {
         user: String,
         port: Int = 22,
         connectTimeoutSeconds: Int = 8,
-        icon: String = MachineIcon.pc.rawValue
+        icon: String = FobIcon.pc.rawValue
     ) {
         self.id = id
         self.name = name
@@ -35,47 +35,211 @@ public struct Machine: Identifiable, Codable, Equatable, Sendable {
         user = try container.decodeIfPresent(String.self, forKey: .user) ?? ""
         port = try container.decodeIfPresent(Int.self, forKey: .port) ?? 22
         connectTimeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .connectTimeoutSeconds) ?? 8
-        icon = try container.decodeIfPresent(String.self, forKey: .icon) ?? MachineIcon.pc.rawValue
+        icon = FobIcon.symbol(for: try container.decodeIfPresent(String.self, forKey: .icon) ?? "", fallback: .pc)
     }
 }
 
-public enum MachineIcon: String, Codable, CaseIterable, Sendable {
+public enum FobIcon: String, CaseIterable, Identifiable, Sendable {
+    public enum Group: String, CaseIterable, Sendable {
+        case devices = "Devices"
+        case general = "General"
+        case power = "Power"
+        case files = "Files"
+        case network = "Network"
+        case time = "Time and people"
+    }
+
     case pc = "desktopcomputer"
     case laptop = "laptopcomputer"
-    case mac = "apple.logo"
-    case linux = "fob.linux"
-    case windows = "fob.windows"
     case macMini = "macmini"
+    case studio = "macstudio"
     case server = "server.rack"
     case display = "display"
     case phone = "iphone"
     case tablet = "ipad"
+    case mac = "apple.logo"
+    case linux = "fob.linux"
+    case windows = "fob.windows"
+    case nas = "internaldrive"
+    case printer = "printer"
+    case keyboard = "keyboard"
     case terminal = "terminal"
+    case command = "command"
+    case code = "chevron.left.forwardslash.chevron.right"
+    case gear = "gearshape"
+    case tools = "wrench.and.screwdriver"
+    case hammer = "hammer"
+    case search = "magnifyingglass"
+    case info = "info.circle"
+    case done = "checkmark.circle"
+    case bell = "bell"
+    case flag = "flag"
+    case star = "star"
+    case heart = "heart"
+    case tag = "tag"
+    case look = "eye"
+    case debug = "ladybug"
+    case light = "lightbulb"
+    case alert = "exclamationmark.triangle"
+    case power = "power"
+    case restart = "arrow.clockwise"
+    case bolt = "bolt"
+    case play = "play"
+    case pause = "pause"
+    case stop = "stop"
+    case moon = "moon"
+    case sun = "sun.max"
+    case lock = "lock"
+    case unlock = "lock.open"
+    case key = "key"
+    case shield = "shield"
     case drive = "externaldrive"
-    case board = "cpu"
+    case folder = "folder"
+    case document = "doc.text"
+    case archive = "archivebox"
+    case download = "tray.and.arrow.down"
+    case share = "square.and.arrow.up"
+    case trash = "trash"
+    case copy = "doc.on.doc"
+    case package = "shippingbox"
+    case usage = "chart.bar"
+    case memory = "memorychip"
+    case processor = "cpu"
     case network = "network"
+    case wifi = "wifi"
+    case web = "globe"
+    case link = "link"
+    case radio = "antenna.radiowaves.left.and.right"
+    case mail = "envelope"
+    case send = "paperplane"
+    case cloud = "cloud"
+    case sync = "arrow.triangle.2.circlepath"
+    case person = "person"
+    case people = "person.2"
+    case clock = "clock"
+    case calendar = "calendar"
+    case home = "house"
+    case building = "building.2"
+    case camera = "camera"
+    case sound = "speaker.wave.2"
+    case battery = "battery.100"
+
+    public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .pc: return "PC"
         case .laptop: return "Laptop"
-        case .mac: return "macOS"
-        case .linux: return "Linux"
-        case .windows: return "Windows"
         case .macMini: return "Mac mini"
+        case .studio: return "Studio"
         case .server: return "Server"
         case .display: return "Display"
         case .phone: return "iPhone"
         case .tablet: return "iPad"
+        case .mac: return "macOS"
+        case .linux: return "Linux"
+        case .windows: return "Windows"
+        case .nas: return "NAS"
+        case .printer: return "Printer"
+        case .keyboard: return "Keyboard"
         case .terminal: return "Terminal"
+        case .command: return "Command"
+        case .code: return "Code"
+        case .gear: return "Settings"
+        case .tools: return "Tools"
+        case .hammer: return "Build"
+        case .search: return "Search"
+        case .info: return "Info"
+        case .done: return "Done"
+        case .bell: return "Bell"
+        case .flag: return "Flag"
+        case .star: return "Star"
+        case .heart: return "Heart"
+        case .tag: return "Tag"
+        case .look: return "Who"
+        case .debug: return "Debug"
+        case .light: return "Light"
+        case .alert: return "Alert"
+        case .power: return "Power"
+        case .restart: return "Restart"
+        case .bolt: return "Bolt"
+        case .play: return "Play"
+        case .pause: return "Pause"
+        case .stop: return "Stop"
+        case .moon: return "Sleep"
+        case .sun: return "Day"
+        case .lock: return "Lock"
+        case .unlock: return "Unlock"
+        case .key: return "Key"
+        case .shield: return "Shield"
         case .drive: return "Drive"
-        case .board: return "Board"
+        case .folder: return "Folder"
+        case .document: return "Document"
+        case .archive: return "Archive"
+        case .download: return "Download"
+        case .share: return "Share"
+        case .trash: return "Trash"
+        case .copy: return "Copy"
+        case .package: return "Package"
+        case .usage: return "Usage"
+        case .memory: return "Memory"
+        case .processor: return "Processor"
         case .network: return "Network"
+        case .wifi: return "Wi-Fi"
+        case .web: return "Web"
+        case .link: return "Link"
+        case .radio: return "Radio"
+        case .mail: return "Mail"
+        case .send: return "Send"
+        case .cloud: return "Cloud"
+        case .sync: return "Sync"
+        case .person: return "Person"
+        case .people: return "People"
+        case .clock: return "Clock"
+        case .calendar: return "Calendar"
+        case .home: return "Home"
+        case .building: return "Building"
+        case .camera: return "Camera"
+        case .sound: return "Sound"
+        case .battery: return "Battery"
         }
     }
 
-    public static func resolved(_ stored: String) -> MachineIcon {
-        MachineIcon(rawValue: stored) ?? .pc
+    public var group: Group {
+        switch self {
+        case .pc, .laptop, .macMini, .studio, .server, .display, .phone, .tablet, .mac, .linux, .windows, .nas, .printer, .keyboard:
+            return .devices
+        case .terminal, .command, .code, .gear, .tools, .hammer, .search, .info, .done, .bell, .flag, .star, .heart, .tag, .look, .debug, .light, .alert:
+            return .general
+        case .power, .restart, .bolt, .play, .pause, .stop, .moon, .sun, .lock, .unlock, .key, .shield:
+            return .power
+        case .drive, .folder, .document, .archive, .download, .share, .trash, .copy, .package, .usage, .memory, .processor:
+            return .files
+        case .network, .wifi, .web, .link, .radio, .mail, .send, .cloud, .sync:
+            return .network
+        case .person, .people, .clock, .calendar, .home, .building, .camera, .sound, .battery:
+            return .time
+        }
+    }
+
+    /// A menu-bar item can only draw a system symbol. Linux and Windows keep their drawn marks everywhere else.
+    public var menuSymbol: String {
+        switch self {
+        case .linux, .windows: return FobIcon.pc.rawValue
+        default: return rawValue
+        }
+    }
+
+    public static func resolve(_ stored: String, fallback: FobIcon) -> FobIcon {
+        allCases.first { $0.rawValue == stored } ?? fallback
+    }
+
+    public static func symbol(for stored: String, fallback: FobIcon) -> String {
+        resolve(stored, fallback: fallback).rawValue
+    }
+
+    public static func title(for stored: String, fallback: FobIcon) -> String {
+        resolve(stored, fallback: fallback).title
     }
 }
 
@@ -89,6 +253,7 @@ public struct CommandButton: Identifiable, Codable, Equatable, Sendable {
     public var timeoutSeconds: Int
     public var order: Int
     public var lastResult: String
+    public var icon: String
 
     public init(
         id: UUID = UUID(),
@@ -99,7 +264,8 @@ public struct CommandButton: Identifiable, Codable, Equatable, Sendable {
         showResult: Bool = false,
         timeoutSeconds: Int = 20,
         order: Int = 0,
-        lastResult: String = ""
+        lastResult: String = "",
+        icon: String = FobIcon.terminal.rawValue
     ) {
         self.id = id
         self.machineID = machineID
@@ -110,6 +276,7 @@ public struct CommandButton: Identifiable, Codable, Equatable, Sendable {
         self.timeoutSeconds = timeoutSeconds
         self.order = order
         self.lastResult = lastResult
+        self.icon = icon
     }
 
     public init(from decoder: Decoder) throws {
@@ -123,6 +290,7 @@ public struct CommandButton: Identifiable, Codable, Equatable, Sendable {
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? 20
         order = try container.decodeIfPresent(Int.self, forKey: .order) ?? 0
         lastResult = try container.decodeIfPresent(String.self, forKey: .lastResult) ?? ""
+        icon = FobIcon.symbol(for: try container.decodeIfPresent(String.self, forKey: .icon) ?? "", fallback: .terminal)
     }
 }
 
