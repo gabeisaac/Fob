@@ -1,0 +1,281 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F0B000000000000000000021 /* FobApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B000000000000000000011 /* FobApp.swift */; };
+		F0B000000000000000000022 /* FobModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B000000000000000000012 /* FobModel.swift */; };
+		F0B000000000000000000023 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B000000000000000000013 /* ContentView.swift */; };
+		F0B000000000000000000025 /* Panels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B000000000000000000018 /* Panels.swift */; };
+		F0B000000000000000000024 /* FobCore in Frameworks */ = {isa = PBXBuildFile; productRef = F0B000000000000000000005 /* FobCore */; };
+		F0B000000000000000000026 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B00000000000000000001B /* Brand.swift */; };
+		F0B000000000000000000027 /* NearbySSH.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B00000000000000000001C /* NearbySSH.swift */; };
+		F0B000000000000000000028 /* MacUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B00000000000000000001D /* MacUpdater.swift */; };
+		F0B000000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0B00000000000000000001A /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F0B000000000000000000011 /* FobApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FobApp.swift; sourceTree = "<group>"; };
+		F0B000000000000000000012 /* FobModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FobModel.swift; sourceTree = "<group>"; };
+		F0B000000000000000000013 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		F0B000000000000000000018 /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels.swift; sourceTree = "<group>"; };
+		F0B00000000000000000001B /* Brand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brand.swift; sourceTree = "<group>"; };
+		F0B00000000000000000001C /* NearbySSH.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbySSH.swift; sourceTree = "<group>"; };
+		F0B00000000000000000001D /* MacUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdater.swift; sourceTree = "<group>"; };
+		F0B00000000000000000001A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F0B000000000000000000020 /* Fob.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Fob.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F0B000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0B000000000000000000024 /* FobCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F0B000000000000000000010 = {
+			isa = PBXGroup;
+			children = (
+				F0B000000000000000000014 /* Sources */,
+				F0B000000000000000000015 /* App */,
+				F0B000000000000000000016 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F0B000000000000000000014 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				F0B000000000000000000017 /* FobApp */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		F0B000000000000000000017 /* FobApp */ = {
+			isa = PBXGroup;
+			children = (
+				F0B000000000000000000011 /* FobApp.swift */,
+				F0B000000000000000000012 /* FobModel.swift */,
+				F0B000000000000000000013 /* ContentView.swift */,
+				F0B000000000000000000018 /* Panels.swift */,
+				F0B00000000000000000001B /* Brand.swift */,
+				F0B00000000000000000001C /* NearbySSH.swift */,
+				F0B00000000000000000001D /* MacUpdater.swift */,
+			);
+			path = FobApp;
+			sourceTree = "<group>";
+		};
+		F0B000000000000000000015 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F0B00000000000000000001A /* Assets.xcassets */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F0B000000000000000000016 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F0B000000000000000000020 /* Fob.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F0B000000000000000000002 /* Fob */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0B00000000000000000000B /* Build configuration list for PBXNativeTarget "Fob" */;
+			buildPhases = (
+				F0B000000000000000000006 /* Sources */,
+				F0B000000000000000000007 /* Frameworks */,
+				F0B000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Fob;
+			packageProductDependencies = (
+				F0B000000000000000000005 /* FobCore */,
+			);
+			productName = Fob;
+			productReference = F0B000000000000000000020 /* Fob.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F0B000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = F0B00000000000000000000A /* Build configuration list for PBXProject "Fob" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F0B000000000000000000010;
+			packageReferences = (
+				F0B000000000000000000004 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = F0B000000000000000000016 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F0B000000000000000000002 /* Fob */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F0B000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0B000000000000000000021 /* FobApp.swift in Sources */,
+				F0B000000000000000000022 /* FobModel.swift in Sources */,
+				F0B000000000000000000023 /* ContentView.swift in Sources */,
+				F0B000000000000000000025 /* Panels.swift in Sources */,
+				F0B000000000000000000026 /* Brand.swift in Sources */,
+				F0B000000000000000000027 /* NearbySSH.swift in Sources */,
+				F0B000000000000000000028 /* MacUpdater.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F0B000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0B000000000000000000019 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F0B00000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F0B00000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F0B00000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabeisaac.Fob;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		F0B00000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gabeisaac.Fob;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F0B00000000000000000000A /* Build configuration list for PBXProject "Fob" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0B00000000000000000000C /* Debug */,
+				F0B00000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0B00000000000000000000B /* Build configuration list for PBXNativeTarget "Fob" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0B00000000000000000000E /* Debug */,
+				F0B00000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F0B000000000000000000004 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F0B000000000000000000005 /* FobCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F0B000000000000000000004 /* XCLocalSwiftPackageReference "." */;
+			productName = FobCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F0B000000000000000000001 /* Project object */;
+}
