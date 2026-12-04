@@ -66,3 +66,5 @@ The same sources are also a Swift package. With a Swift 6 toolchain, `swift test
 The iPhone app is the FobPhone scheme. Plug in an iPhone, set the team to your Apple ID, and turn on Automatically manage signing for that target. A free Apple ID install lasts about a week. The phone's list is separate from the Mac's, so add the computer again there.
 
 `FobCore` is the shared part: address checks, the SSH command, and the saved list. A password is never an argument. Pairing uses it once to install the login key.
+
+All rights reserved. You can read this source and use the apps yourself. Selling Fob, or a product that includes this source, needs permission from Gabe Isaac. See `LICENSE`.
