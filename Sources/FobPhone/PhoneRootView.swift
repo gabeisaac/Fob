@@ -7,6 +7,7 @@ struct PhoneRootView: View {
     @EnvironmentObject private var model: PhoneModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var showAdd = false
+    @State private var showAbout = false
 
     var body: some View {
         TabView {
@@ -34,6 +35,9 @@ struct PhoneRootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.refreshSystemAppearance() }
         }
+        .sheet(isPresented: $showAbout) {
+            AboutGuide()
+        }
     }
 
     private var starterMachine: Binding<Machine?> {
@@ -49,11 +53,21 @@ struct PhoneRootView: View {
 
     private var brandBar: some View {
         HStack(spacing: 7) {
-            PhoneMark()
-                .frame(width: 22, height: 20)
-            Text("Fob")
-                .font(.system(size: 16, weight: .semibold))
-                .italic()
+            Button {
+                showAbout = true
+            } label: {
+                HStack(spacing: 7) {
+                    PhoneMark()
+                        .frame(width: 22, height: 20)
+                    Text("Fob")
+                        .font(.system(size: 16, weight: .semibold))
+                        .italic()
+                }
+                .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fob")
+            .accessibilityHint("About and how to use Fob")
             Spacer(minLength: 12)
             Button { showAdd = true } label: {
                 Image(systemName: "plus")
@@ -380,6 +394,31 @@ private struct MachineScreen: View {
     }
 }
 
+private struct PhoneHelp: View {
+    var text: String
+    @State private var shown = false
+
+    var body: some View {
+        Button {
+            shown = true
+        } label: {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Help")
+        .popover(isPresented: $shown, arrowEdge: .top) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.primary)
+                .padding(12)
+                .frame(maxWidth: 280)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 private struct AddMachineSheet: View {
     @EnvironmentObject private var model: PhoneModel
     @Environment(\.dismiss) private var dismiss
@@ -394,12 +433,18 @@ private struct AddMachineSheet: View {
             Form {
                 Section {
                     TextField("Name", text: $name)
-                    TextField("Host", text: $host)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("SSH user", text: $user)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    HStack {
+                        TextField("Host", text: $host)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        PhoneHelp(text: FobHelp.host)
+                    }
+                    HStack {
+                        TextField("SSH user", text: $user)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        PhoneHelp(text: FobHelp.sshUser)
+                    }
                     SecureField("SSH password", text: $password)
                 }
                 Section {
@@ -408,7 +453,13 @@ private struct AddMachineSheet: View {
                         .foregroundStyle(.secondary)
                 }
                 if !nearby.machines.isEmpty {
-                    Section("Nearby") {
+                    Section {
+                        HStack {
+                            Text("Nearby")
+                            PhoneHelp(text: FobHelp.nearby)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         ForEach(nearby.machines) { item in
                             Button {
                                 if name.isEmpty { name = item.name }
@@ -469,14 +520,12 @@ private struct StarterSheet: View {
                 Section {
                     ForEach(ButtonRules.starterOffers) { offer in
                         Toggle(isOn: binding(offer.title)) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(offer.title)
-                                Text(offer.command).font(.caption).foregroundStyle(.secondary)
-                                if offer.needsSudoRule {
-                                    Text("Needs a passwordless sudo rule. The password is not sent.")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(offer.title)
+                                    Text(offer.command).font(.caption).foregroundStyle(.secondary)
                                 }
+                                PhoneHelp(text: FobHelp.starter(offer))
                             }
                         }
                     }
@@ -561,16 +610,23 @@ private struct ButtonSheet: View {
                     }
                 }
                 Section {
-                    Toggle("Ask before running", isOn: $confirm)
-                    Text("Asks before this button runs. Cancel sends nothing.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Toggle("Show the result", isOn: $showResult)
-                    Text("Opens the output in a window you can scroll and copy. Off shows nothing about the result.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextField("Timeout seconds", text: $timeout)
-                        .keyboardType(.numberPad)
+                    Toggle(isOn: $confirm) {
+                        HStack(spacing: 4) {
+                            Text("Ask before running")
+                            PhoneHelp(text: FobHelp.askBeforeRunning)
+                        }
+                    }
+                    Toggle(isOn: $showResult) {
+                        HStack(spacing: 4) {
+                            Text("Show the result")
+                            PhoneHelp(text: FobHelp.showResult)
+                        }
+                    }
+                    HStack {
+                        TextField("Timeout seconds", text: $timeout)
+                            .keyboardType(.numberPad)
+                        PhoneHelp(text: FobHelp.commandTimeout)
+                    }
                 }
                 if button != nil {
                     Section {
@@ -662,16 +718,32 @@ private struct MachineSettingsSheet: View {
             Form {
                 Section {
                     TextField("Name", text: $name)
-                    TextField("Host", text: $host)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("SSH user", text: $user)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Port", text: $port).keyboardType(.numberPad)
-                    TextField("Connect timeout", text: $timeout).keyboardType(.numberPad)
+                    HStack {
+                        TextField("Host", text: $host)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        PhoneHelp(text: FobHelp.host)
+                    }
+                    HStack {
+                        TextField("SSH user", text: $user)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        PhoneHelp(text: FobHelp.sshUser)
+                    }
+                    HStack {
+                        TextField("Port", text: $port).keyboardType(.numberPad)
+                        PhoneHelp(text: FobHelp.sshPort)
+                    }
+                    HStack {
+                        TextField("Connect timeout", text: $timeout).keyboardType(.numberPad)
+                        PhoneHelp(text: FobHelp.connectTimeout)
+                    }
                 }
-                Section("Passwordless sudo") {
+                Section {
+                    HStack {
+                        Text("Passwordless sudo")
+                        PhoneHelp(text: FobHelp.sudoRule)
+                    }
                     Text(ButtonRules.sudoRule(for: user))
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
@@ -703,21 +775,34 @@ private struct MachineSettingsSheet: View {
                     }
                 }
                 Section {
-                    Button("Test") { model.test(edited()) }
-                    Button("Trust host key") { model.trust(edited(), replaceExisting: false) }
-                    Button("Replace saved host key") { model.trust(edited(), replaceExisting: true) }
-                    Text("Trust saves this machine's identity. Replace forgets the saved one first. Use Replace only if you changed the machine on purpose.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Button("Test") { model.test(edited()) }
+                        Spacer()
+                        PhoneHelp(text: FobHelp.testConnection)
+                    }
+                    HStack {
+                        Button("Trust host key") { model.trust(edited(), replaceExisting: false) }
+                        Spacer()
+                        PhoneHelp(text: FobHelp.trustHostKey)
+                    }
+                    HStack {
+                        Button("Replace saved host key") { model.trust(edited(), replaceExisting: true) }
+                        Spacer()
+                        PhoneHelp(text: FobHelp.replaceHostKey)
+                    }
                 }
                 .disabled(model.busyMachineIDs.contains(machine.id))
                 Section {
                     SecureField("SSH password", text: $password)
-                    Button("Pair Again") {
-                        model.pairAgain(edited(), password: password)
-                        password = ""
+                    HStack {
+                        Button("Pair Again") {
+                            model.pairAgain(edited(), password: password)
+                            password = ""
+                        }
+                        .disabled(model.isPairing || password.isEmpty)
+                        Spacer()
+                        PhoneHelp(text: FobHelp.pairAgain)
                     }
-                    .disabled(model.isPairing || password.isEmpty)
                     Text("The password is used once to install a login key and is not saved.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -786,10 +871,12 @@ private struct RemoveMachineSheet: View {
                     Text("Removes it from Fob. The login key stays on the machine unless you also remove it below.")
                 }
                 Section {
-                    Toggle("Also remove the login key from the machine", isOn: $revoke)
-                    Text("Fob logs in with the existing key and removes only that key. The key on this iPhone stays. The password is not sent.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Toggle(isOn: $revoke) {
+                        HStack(spacing: 4) {
+                            Text("Also remove the login key from the machine")
+                            PhoneHelp(text: FobHelp.removeLoginKey(on: "iPhone"))
+                        }
+                    }
                 }
             }
             .navigationTitle("Remove \(machine.name)?")
@@ -818,25 +905,38 @@ private struct PhoneSettings: View {
     var body: some View {
         Form {
             Section {
+                HStack {
+                    Text("Appearance")
+                    PhoneHelp(text: FobHelp.appearance)
+                    Spacer()
+                }
                 Picker("Appearance", selection: appearance) {
                     ForEach(AppAppearance.allCases, id: \.self) { item in
                         Text(item.title).tag(item)
                     }
                 }
                 .pickerStyle(.segmented)
-                Toggle("New buttons ask before running", isOn: confirmNew)
-                Text("Starts each new button with Ask before running turned on.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .labelsHidden()
+                Toggle(isOn: confirmNew) {
+                    HStack(spacing: 4) {
+                        Text("New buttons ask before running")
+                        PhoneHelp(text: FobHelp.newButtonsAsk)
+                    }
+                }
             } header: {
                 Text("App")
             }
             Section {
-                Button("Export machines") { export() }
-                Button("Import machines") { showImporter = true }
-                Text("Saves machines and buttons. The login key stays on this iPhone.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("Export machines") { export() }
+                    Spacer()
+                    PhoneHelp(text: FobHelp.exportList(on: "iPhone"))
+                }
+                HStack {
+                    Button("Import machines") { showImporter = true }
+                    Spacer()
+                    PhoneHelp(text: FobHelp.importList(on: "iPhone"))
+                }
                 if let transferMessage = model.transferMessage {
                     Text(transferMessage)
                         .font(.caption)

@@ -71,6 +71,65 @@ struct FobIconPicker: View {
     }
 }
 
+struct HelpLabel: View {
+    var title: String
+    var help: String
+
+    init(_ title: String, help: String) {
+        self.title = title
+        self.help = help
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(title)
+            HelpMark(text: help)
+        }
+    }
+}
+
+struct HelpMark: View {
+    var text: String
+    @State private var shown = false
+    @State private var hoverToken = 0
+
+    var body: some View {
+        Button {
+            shown = true
+        } label: {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .frame(width: 13, height: 13)
+        .alignmentGuide(.firstTextBaseline) { dimensions in
+            dimensions[.bottom] - 2
+        }
+        .onHover { inside in
+            hoverToken += 1
+            let token = hoverToken
+            guard inside else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                if token == hoverToken {
+                    shown = true
+                }
+            }
+        }
+        .popover(isPresented: $shown, arrowEdge: .top) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: 260, alignment: .leading)
+                .padding(12)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityLabel("Help")
+        .accessibilityHint(text)
+    }
+}
+
 struct AppSettingsSheet: View {
     @EnvironmentObject private var model: FobModel
     @EnvironmentObject private var updater: MacUpdater
@@ -91,30 +150,30 @@ struct AppSettingsSheet: View {
             .padding(.top, 16)
             Form {
                 Section {
-                    Picker("Appearance", selection: appearance) {
+                    Picker(selection: appearance) {
                         ForEach(AppAppearance.allCases, id: \.self) { item in
                             Text(item.title).tag(item)
                         }
+                    } label: {
+                        HelpLabel("Appearance", help: FobHelp.appearance)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("New buttons ask before running", isOn: confirmNew)
-                    Text("Starts each new button with Ask before running turned on.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Picker("Menu bar machine", selection: menuMachine) {
+                    Toggle(isOn: confirmNew) {
+                        HelpLabel("New buttons ask before running", help: FobHelp.newButtonsAsk)
+                    }
+                    Picker(selection: menuMachine) {
                         Text("First machine").tag("")
                         ForEach(model.machines) { machine in
                             Text(machine.name).tag(machine.id.uuidString)
                         }
+                    } label: {
+                        HelpLabel("Menu bar machine", help: FobHelp.menuBarMachine)
                     }
-                    Text("The menu bar shows this machine's buttons. Closing the window leaves Fob running there.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Check for Updates") { updater.checkFromSettings() }
-                        .disabled(updater.isBusy)
-                    Text("Looks on GitHub for a newer Mac release. When one is available, Update appears in the toolbar.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Check for Updates") { updater.checkFromSettings() }
+                            .disabled(updater.isBusy)
+                        HelpMark(text: FobHelp.checkForUpdates)
+                    }
                     if updater.phase != .idle, !updater.status.isEmpty {
                         Text(updater.status)
                             .font(.caption)
@@ -135,11 +194,14 @@ struct AppSettingsSheet: View {
                     Text("App")
                 }
                 Section {
-                    Button("Export machines") { exportList() }
-                    Button("Import machines") { importList() }
-                    Text("Saves machines and buttons. The login key stays on this Mac.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Export machines") { exportList() }
+                        HelpMark(text: FobHelp.exportList(on: "Mac"))
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Import machines") { importList() }
+                        HelpMark(text: FobHelp.importList(on: "Mac"))
+                    }
                     if let transferMessage {
                         Text(transferMessage)
                             .font(.caption)

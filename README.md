@@ -17,9 +17,9 @@ Each computer keeps its own buttons. A password is used once to install a login 
 
 ## Download
 
-The Mac app needs macOS 13 or later. Download [Fob 1.0.5](https://github.com/gabeisaac/Fob/releases/latest), unzip it, and move `Fob.app` to Applications. The app is ad-hoc signed.
+The Mac app needs macOS 13 or later. Download [Fob 1.0.6](https://github.com/gabeisaac/Fob/releases/latest), unzip it, and move `Fob.app` to Applications. The app is ad-hoc signed.
 
-The iPhone app needs iOS 17 or later. Install Fob 1.0.5 from [Shrimpweb Repo](https://shrimpweb.com/altstore/) with AltStore or SideStore:
+The iPhone app needs iOS 17 or later. Install Fob 1.0.6 from [Shrimpweb Repo](https://shrimpweb.com/altstore/) with AltStore or SideStore:
 
 - [Add to AltStore](altstore://source?url=https%3A%2F%2Fshrimpweb.com%2Faltstore%2Fapps.json)
 - [Add to SideStore](sidestore://source?url=https%3A%2F%2Fshrimpweb.com%2Faltstore%2Fapps.json)

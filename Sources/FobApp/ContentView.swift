@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var pendingRemoveButton: CommandButton?
     @State private var draggingMachineID: UUID?
     @State private var gridMachineIDs: Set<UUID> = []
+    @State private var showAbout = false
 
     var body: some View {
         NavigationSplitView {
@@ -53,7 +54,7 @@ struct ContentView: View {
                 .padding(.vertical, 8)
             }
             .toolbar {
-                FobWindowTitle()
+                FobWindowTitle { showAbout = true }
                 ToolbarItem {
                     Button {
                         model.showAddMachine = true
@@ -88,6 +89,9 @@ struct ContentView: View {
         .toolbarColorScheme(.dark, for: .windowToolbar)
         .background(WindowTitleHider())
         .modifier(RemoveAutomaticTitle())
+        .sheet(isPresented: $showAbout) {
+            AboutGuide()
+        }
         .sheet(isPresented: $model.showAddMachine) {
             PairSheet(title: "Add Machine", machine: nil) { name, host, user, password in
                 model.pair(name: name, host: host, user: user, password: password)
@@ -576,29 +580,38 @@ struct ContentView: View {
 }
 
 private struct FobHeading: View {
+    var onAbout: () -> Void
+
     var body: some View {
-        HStack(spacing: 7) {
-            KeyFobMark()
-                .frame(width: 22, height: 20)
-            Text("Fob")
-                .font(.system(size: 16, weight: .semibold))
-                .italic()
+        Button(action: onAbout) {
+            HStack(spacing: 7) {
+                KeyFobMark()
+                    .frame(width: 22, height: 20)
+                Text("Fob")
+                    .font(.system(size: 16, weight: .semibold))
+                    .italic()
+            }
+            .foregroundStyle(.white)
         }
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .help("About Fob")
         .accessibilityLabel("Fob")
+        .accessibilityHint("About and how to use Fob")
     }
 }
 
 private struct FobWindowTitle: ToolbarContent {
+    var onAbout: () -> Void
+
     var body: some ToolbarContent {
         if #available(macOS 26.0, *) {
             ToolbarItem(placement: .navigation) {
-                FobHeading()
+                FobHeading(onAbout: onAbout)
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
             ToolbarItem(placement: .navigation) {
-                FobHeading()
+                FobHeading(onAbout: onAbout)
             }
         }
     }
@@ -642,9 +655,12 @@ private struct PairSheet: View {
             Text(title).font(.title2)
             TextField("Name", text: $name)
             if !nearby.machines.isEmpty {
-                Text("Nearby")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("Nearby")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HelpMark(text: FobHelp.nearby)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(nearby.machines) { item in
@@ -669,8 +685,14 @@ private struct PairSheet: View {
                 }
                 .frame(maxHeight: 120)
             }
-            TextField("Host", text: $host)
-            TextField("SSH user", text: $user)
+            HStack(spacing: 8) {
+                TextField("Host", text: $host)
+                HelpMark(text: FobHelp.host)
+            }
+            HStack(spacing: 8) {
+                TextField("SSH user", text: $user)
+                HelpMark(text: FobHelp.sshUser)
+            }
             SecureField("SSH password", text: $password)
             if let banner = model.banner {
                 Text(banner)
@@ -724,14 +746,7 @@ private struct StarterSheet: View {
                 .foregroundStyle(.secondary)
             ForEach(ButtonRules.starterOffers) { offer in
                 Toggle(isOn: binding(offer.title)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(offer.title)
-                        if offer.needsSudoRule {
-                            Text("Needs a passwordless sudo rule. The password is not sent.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    HelpLabel(offer.title, help: FobHelp.starter(offer))
                 }
             }
             if showsRule {
@@ -819,18 +834,15 @@ private struct ButtonSheet: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            Toggle("Ask before running", isOn: $confirm)
-            Text("Asks before this button runs. Cancel sends nothing.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Toggle("Show the result", isOn: $showResult)
-            Text("Opens the output in a window you can scroll and copy. Off shows nothing about the result.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Stepper("Stop after \(timeout) seconds", value: $timeout, in: 3...120)
-            Text("If the command is still running, Fob stops it and closes the connection.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Toggle(isOn: $confirm) {
+                HelpLabel("Ask before running", help: FobHelp.askBeforeRunning)
+            }
+            Toggle(isOn: $showResult) {
+                HelpLabel("Show the result", help: FobHelp.showResult)
+            }
+            Stepper(value: $timeout, in: 3...120) {
+                HelpLabel("Stop after \(timeout) seconds", help: FobHelp.commandTimeout)
+            }
             HStack {
                 if onAskDelete != nil {
                     Button("Delete", role: .destructive) { onAskDelete?() }
@@ -886,8 +898,14 @@ private struct MachineSettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Name", text: $name)
-                    TextField("Host", text: $host)
-                    TextField("SSH user", text: $user)
+                    HStack(spacing: 8) {
+                        TextField("Host", text: $host)
+                        HelpMark(text: FobHelp.host)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("SSH user", text: $user)
+                        HelpMark(text: FobHelp.sshUser)
+                    }
                     SudoRuleBlock(user: user, showsHeading: true)
                     HStack(spacing: 10) {
                         FobGlyph(icon: icon, fallback: .pc)
@@ -906,16 +924,24 @@ private struct MachineSettingsSheet: View {
                             showIcons = false
                         }
                     }
-                    Stepper("SSH port: \(port)", value: $port, in: 1...65535)
-                    Stepper("Connect timeout: \(timeout) seconds", value: $timeout, in: 3...60)
-                    HStack {
-                        Button("Test") { onTest() }
-                        Button("Trust host key") { onTrust() }
-                        Button("Replace saved host key") { onReplace() }
+                    Stepper(value: $port, in: 1...65535) {
+                        HelpLabel("SSH port: \(port)", help: FobHelp.sshPort)
                     }
-                    Text("Trust saves this machine's identity. Replace forgets the saved one first. Use Replace only if you changed the machine on purpose.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Stepper(value: $timeout, in: 3...60) {
+                        HelpLabel("Connect timeout: \(timeout) seconds", help: FobHelp.connectTimeout)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Test") { onTest() }
+                        HelpMark(text: FobHelp.testConnection)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Trust host key") { onTrust() }
+                        HelpMark(text: FobHelp.trustHostKey)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Button("Replace saved host key") { onReplace() }
+                        HelpMark(text: FobHelp.replaceHostKey)
+                    }
                     if let banner = model.banner {
                         Text(banner)
                             .font(.callout)
@@ -926,6 +952,7 @@ private struct MachineSettingsSheet: View {
             }
             HStack {
                 Button("Pair Again") { onPairAgain() }
+                HelpMark(text: FobHelp.pairAgain)
                 Button("Delete", role: .destructive) { onDelete() }
                     .disabled(model.busyMachineIDs.contains(machine.id))
                 Spacer()
@@ -965,8 +992,11 @@ private struct SudoRuleBlock: View {
         let rule = ButtonRules.sudoRule(for: user)
         VStack(alignment: .leading, spacing: 4) {
             if showsHeading {
-                Text("Passwordless sudo")
-                    .font(.headline)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("Passwordless sudo")
+                        .font(.headline)
+                    HelpMark(text: FobHelp.sudoRule)
+                }
             }
             Text(rule)
                 .font(.caption.monospaced())
@@ -994,11 +1024,9 @@ private struct RemoveMachineSheet: View {
                 .font(.title2)
             Text("Removes it from Fob. The login key stays on the machine unless you also remove it below.")
                 .fixedSize(horizontal: false, vertical: true)
-            Toggle("Also remove the login key from the machine", isOn: $revoke)
-            Text("Fob logs in with the existing key and removes only that key. The key on this Mac stays. The password is not sent.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Toggle(isOn: $revoke) {
+                HelpLabel("Also remove the login key from the machine", help: FobHelp.removeLoginKey(on: "Mac"))
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
